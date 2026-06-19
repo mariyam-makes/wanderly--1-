@@ -1,0 +1,56 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User account profile and loyalty details.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The traveler human name" },
+        "email": { "type": "string", "description": "Human electronic mail identity" },
+        "tier": { "type": "string", "description": "Club exclusive ranking tier" },
+        "points": { "type": "number", "description": "Loyalty program reward points" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Timestamp of profile modifications" }
+      },
+      "required": ["name", "email", "tier", "points"]
+    },
+    "WishlistItem": {
+      "title": "WishlistItem",
+      "description": "A luxury destination saved in traveler's personal wishlist.",
+      "type": "object",
+      "properties": {
+        "destinationId": { "type": "string", "description": "Unique identifier of saved destination" },
+        "savedAt": { "type": "string", "format": "date-time", "description": "Creation timestamp of wishlist item" }
+      },
+      "required": ["destinationId", "savedAt"]
+    },
+    "BookingHistoryItem": {
+      "title": "BookingHistoryItem",
+      "description": "A guaranteed booking, either a resort stay or bespoke itinerary.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Bespoke reference identifier" },
+        "type": { "type": "string", "enum": ["Hotel", "Trip"], "description": "Category of appointment booked" },
+        "name": { "type": "string", "description": "Title descriptive of experience or stay" },
+        "date": { "type": "string", "description": "Textual date block window of residency" },
+        "amount": { "type": "number", "description": "Total payment in guaranteed USD" },
+        "status": { "type": "string", "enum": ["Confirmed", "Pending", "Completed"], "description": "Current resolution status of booking" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation date timestamp of transaction" }
+      },
+      "required": ["id", "type", "name", "date", "amount", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Traveler metadata profile collection"
+    },
+    "/users/{userId}/wishlist/{wishlistId}": {
+      "schema": "WishlistItem",
+      "description": "Traveler curated list of desired luxury reservations"
+    },
+    "/users/{userId}/bookings/{bookingId}": {
+      "schema": "BookingHistoryItem",
+      "description": "Secure record of secured reservations"
+    }
+  }
+}

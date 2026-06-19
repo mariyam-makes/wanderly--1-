@@ -1,0 +1,6 @@
+{
+  "name": "Wanderly",
+  "description": "Premium luxury travel booking and AI trip planning platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

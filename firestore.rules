@@ -1,0 +1,100 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Global safety net - default deny all read/write
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    
+    // Shared validation helpers
+    function isValidId(id) { 
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    
+    // Restricting writes to authenticated, email-verified users to prevent identity spoofing
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Secure user space: Contains profiles, wishlist subcollections, and booking subcollections
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      
+      allow create: if isVerified() && request.auth.uid == userId 
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time;
+        
+      allow update: if isVerified() && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == existing().createdAt
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['points', 'tier', 'updatedAt'])
+        );
+        
+      allow delete: if false;
+
+      function isValidUserProfile(data) {
+        return data.keys().hasAll(['name', 'email', 'tier', 'points', 'createdAt'])
+          && data.keys().size() >= 5
+          && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+          && data.email is string && data.email.size() > 0 && data.email.size() <= 150
+          && data.tier is string && data.tier.size() > 0 && data.tier.size() <= 50
+          && data.points is int && data.points >= 0;
+      }
+
+      // Wishlist subcollection
+      match /wishlist/{wishlistId} {
+        allow list, get: if isSignedIn() && request.auth.uid == userId;
+        
+        allow create: if isVerified() && request.auth.uid == userId
+          && isValidId(wishlistId)
+          && isValidWishlistItem(incoming())
+          && incoming().savedAt == request.time;
+          
+        allow delete: if isVerified() && request.auth.uid == userId;
+        allow update: if false; // Wishlist selections are immutable (only created/deleted)
+
+        function isValidWishlistItem(data) {
+          return data.keys().hasAll(['destinationId', 'savedAt'])
+            && data.keys().size() == 2
+            && data.destinationId is string && data.destinationId.size() <= 64;
+        }
+      }
+
+      // Booking history subcollection
+      match /bookings/{bookingId} {
+        allow list, get: if isSignedIn() && request.auth.uid == userId;
+        
+        allow create: if isVerified() && request.auth.uid == userId
+          && isValidId(bookingId)
+          && isValidBooking(incoming())
+          && incoming().createdAt == request.time;
+          
+        allow update: if isVerified() && request.auth.uid == userId
+          && isValidBooking(incoming())
+          && incoming().createdAt == existing().createdAt
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          );
+          
+        allow delete: if false; // Bookings are persistent and immutable audits
+
+        function isValidBooking(data) {
+          return data.keys().hasAll(['id', 'type', 'name', 'date', 'amount', 'status', 'createdAt'])
+            && data.keys().size() >= 7
+            && data.id is string && data.id.size() <= 128
+            && data.type is string && (data.type == 'Hotel' || data.type == 'Trip')
+            && data.name is string && data.name.size() > 0 && data.name.size() <= 250
+            && data.date is string && data.date.size() > 0 && data.date.size() <= 150
+            && data.amount is int && data.amount >= 0
+            && data.status is string && (data.status == 'Confirmed' || data.status == 'Pending' || data.status == 'Completed');
+        }
+      }
+    }
+  }
+}
